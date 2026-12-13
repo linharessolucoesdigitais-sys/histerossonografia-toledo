@@ -85,6 +85,23 @@
     .card{ padding:12px 12px; }
   }
   table{ overflow-wrap:anywhere; }
+  .feedback{ margin:40px 0 0; padding:20px 22px; background:#fff; border:1px solid var(--line); border-top:4px solid var(--ouro); border-radius:12px; }
+  .feedback h2{ font-size:28px; margin:0 0 4px; }
+  .feedback > p{ margin:0 0 14px; color:var(--muted); }
+  .feedback label{ display:block; font-weight:700; font-size:14px; margin:12px 0 5px; color:var(--ink); }
+  .feedback label small{ font-weight:400; color:var(--muted); }
+  .feedback input[type=text], .feedback textarea{ width:100%; box-sizing:border-box; font:inherit; font-size:16px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--fundo); color:var(--ink); }
+  .feedback textarea{ min-height:120px; resize:vertical; }
+  .feedback input:focus, .feedback textarea:focus{ outline:2px solid var(--verde); outline-offset:1px; border-color:var(--verde); }
+  .notas{ display:flex; gap:6px; flex-wrap:wrap; }
+  .notas button{ width:44px; height:44px; font:inherit; font-size:17px; font-weight:700; border:1px solid var(--line); border-radius:8px; background:var(--fundo); color:var(--ink); cursor:pointer; }
+  .notas button[aria-pressed=true]{ background:var(--verde); border-color:var(--verde); color:#fff; }
+  .notas span{ align-self:center; font-size:13px; color:var(--muted); margin-left:4px; }
+  .fb-enviar{ margin-top:16px; font:inherit; font-weight:700; font-size:16px; padding:11px 22px; border:0; border-radius:8px; background:var(--verde); color:#fff; cursor:pointer; }
+  .fb-enviar:disabled{ opacity:.6; cursor:default; }
+  .fb-armadilha{ position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+  .fb-msg{ margin:12px 0 0; font-weight:700; }
+  .fb-msg.ok{ color:var(--verde); } .fb-msg.erro{ color:var(--rd); }
 </style>
 </head>
 <body>
@@ -629,6 +646,25 @@
 <h3>Referências</h3>
 <p class="refs">Leone FPG et al. Terms, definitions and measurements to describe the sonographic features of the endometrium and intrauterine lesions: IETA consensus. <i>Ultrasound Obstet Gynecol</i> 2010;35:103-12 · Van den Bosch T et al. MUSA consensus. <i>Ultrasound Obstet Gynecol</i> 2015;46:284-98 · Munro MG et al. FIGO classification system (PALM-COEIN). <i>Int J Gynaecol Obstet</i> 2011;113:3-13 · van Welie N et al. FOAM trial — HyFoSy × histerossalpingografia na investigação de infertilidade, 2022 · Kamphuis D et al. <i>Hum Reprod</i> 2024;39:1222-30.</p>
 
+<section class="feedback" id="feedback" aria-labelledby="fbTit">
+  <h2 id="fbTit">Deixe seu feedback</h2>
+  <p>O que achou da aula e do material? Dúvidas, sugestões e correções ajudam a melhorar os próximos vídeos.</p>
+  <form id="fbForm" novalidate>
+    <label for="fbTexto">Comentário</label>
+    <textarea id="fbTexto" name="comentario" maxlength="4000" required placeholder="Escreva aqui…"></textarea>
+    <label>Nota para a aula <small>(opcional)</small></label>
+    <div class="notas" role="group" aria-label="Nota de 1 a 5">
+      <button type="button" data-n="1" aria-pressed="false">1</button><button type="button" data-n="2" aria-pressed="false">2</button><button type="button" data-n="3" aria-pressed="false">3</button><button type="button" data-n="4" aria-pressed="false">4</button><button type="button" data-n="5" aria-pressed="false">5</button>
+      <span>1 = ruim · 5 = ótima</span>
+    </div>
+    <label for="fbNome">Seu nome <small>(opcional)</small></label>
+    <input type="text" id="fbNome" name="nome" maxlength="120" autocomplete="name">
+    <div class="fb-armadilha" aria-hidden="true"><input type="text" name="site" tabindex="-1" autocomplete="off"></div>
+    <button type="submit" class="fb-enviar">Enviar feedback</button>
+    <p class="fb-msg" id="fbMsg" role="status"></p>
+  </form>
+</section>
+
 </main>
 
 <footer class="rodape"><div>
@@ -660,6 +696,31 @@
   v.addEventListener('timeupdate', () => {
     let a = null; for (const b of caps) if (v.currentTime + 0.5 >= +b.dataset.t) a = b;
     caps.forEach(b => b.classList.toggle('ativo', b === a));
+  });
+
+  // Feedback → planilha do Google (Apps Script)
+  const FEEDBACK_URL = 'https://script.google.com/macros/s/AKfycbzuMV-QvCNipT9P6djy3wmk_9PZ7kwwa8TLoIUYMat1QFlVrO5-wHyBZLSDEIKkheELvg/exec';
+  const fbForm = document.getElementById('fbForm'), fbMsg = document.getElementById('fbMsg');
+  const notas = [...fbForm.querySelectorAll('.notas button')];
+  let nota = '';
+  notas.forEach(b => b.addEventListener('click', () => {
+    nota = nota === b.dataset.n ? '' : b.dataset.n;
+    notas.forEach(x => x.setAttribute('aria-pressed', x.dataset.n === nota));
+  }));
+  fbForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const texto = fbForm.comentario.value.trim();
+    if (!texto) { fbMsg.className = 'fb-msg erro'; fbMsg.textContent = 'Escreva um comentário antes de enviar.'; fbForm.comentario.focus(); return; }
+    const botao = fbForm.querySelector('.fb-enviar'); botao.disabled = true; botao.textContent = 'Enviando…';
+    const dados = new URLSearchParams({ comentario: texto, nome: fbForm.nome.value.trim(), nota, site: fbForm.site.value, pagina: 'Vídeo 1 · vídeo parado em ' + mmss(v.currentTime) });
+    try {
+      await fetch(FEEDBACK_URL, { method: 'POST', mode: 'no-cors', body: dados });
+      fbForm.reset(); nota = ''; notas.forEach(x => x.setAttribute('aria-pressed', false));
+      fbMsg.className = 'fb-msg ok'; fbMsg.textContent = 'Obrigado! Seu feedback foi enviado.';
+    } catch (_) {
+      fbMsg.className = 'fb-msg erro'; fbMsg.textContent = 'Não foi possível enviar agora. Verifique a internet e tente de novo.';
+    }
+    botao.disabled = false; botao.textContent = 'Enviar feedback';
   });
 </script>
 </body>
